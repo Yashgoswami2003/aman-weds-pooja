@@ -10,11 +10,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (preloader) preloader.classList.add('hidden');
   }, 1400);
 
-  /* ================= 1. BACKGROUND WEDDING SONG (song-cut.mp3 — CONTINUOUS PLAY) ================= */
-  const bgMusic = new Audio('song-cut.mp3');
+  /* ================= 1. BACKGROUND WEDDING SONG (song-cut.mp3 — UNIVERSAL iOS + ANDROID + DESKTOP) ================= */
+  const bgMusic = document.createElement('audio');
+  bgMusic.src = 'song-cut.mp3';
   bgMusic.loop = true;
   bgMusic.volume = 0.75;
   bgMusic.preload = 'auto';
+  bgMusic.setAttribute('playsinline', '');
+  bgMusic.setAttribute('webkit-playsinline', '');
+  document.body.appendChild(bgMusic);
 
   let isPlaying = false;
   let userPaused = false;
