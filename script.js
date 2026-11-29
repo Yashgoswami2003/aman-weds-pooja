@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (preloader) preloader.classList.add('hidden');
   }, 1400);
 
-  /* ================= 1. BACKGROUND WEDDING SONG (song.mpeg — STARTS AT 20s) ================= */
+  /* ================= 1. BACKGROUND WEDDING SONG (song.mp3 — STARTS AT 20s & CONTINUOUS PLAY) ================= */
   const SONG_START_OFFSET = 20; // Skip first 20 seconds (intro without lyrics)
 
   const bgMusic = document.createElement('audio');
@@ -18,24 +18,24 @@ document.addEventListener('DOMContentLoaded', () => {
   bgMusic.volume = 0.75;
   bgMusic.preload = 'auto';
 
-  ['song.mpeg', 'song.mp3', 'song.mp4', 'song.m4a'].forEach((src) => {
+  // Prioritizes universal song.mp3 with #t=20 for all Android & iPhone browsers
+  [`song.mp3#t=${SONG_START_OFFSET}`, `song.mpeg#t=${SONG_START_OFFSET}`, `song.mp4#t=${SONG_START_OFFSET}`, `song.m4a#t=${SONG_START_OFFSET}`].forEach((src) => {
     const source = document.createElement('source');
     source.src = src;
     bgMusic.appendChild(source);
   });
 
   let isPlaying = false;
-  let hasSkippedIntro = false;
+  let userPaused = false;
 
   const musicToggle = document.getElementById('musicToggle');
   const vinylDisc = document.getElementById('vinylDisc');
 
   function seekToLyrics() {
-    if (!hasSkippedIntro && bgMusic.readyState >= 1) {
+    if (bgMusic.readyState >= 1) {
       try {
-        if (bgMusic.duration && bgMusic.duration > SONG_START_OFFSET) {
+        if (bgMusic.duration && bgMusic.duration > SONG_START_OFFSET && bgMusic.currentTime < SONG_START_OFFSET - 0.5) {
           bgMusic.currentTime = SONG_START_OFFSET;
-          hasSkippedIntro = true;
         }
       } catch (e) {}
     }
@@ -43,14 +43,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
   bgMusic.addEventListener('loadedmetadata', seekToLyrics);
   bgMusic.addEventListener('canplay', seekToLyrics);
+  bgMusic.addEventListener('playing', seekToLyrics);
+
+  // Double-check on every device so it never starts from 0:00
+  bgMusic.addEventListener('timeupdate', () => {
+    if (isPlaying && !userPaused && bgMusic.currentTime < SONG_START_OFFSET - 0.5) {
+      seekToLyrics();
+    }
+  });
+
+  // Fallback continuous loop from 20s until the user closes the card
+  bgMusic.addEventListener('ended', () => {
+    if (!userPaused) {
+      bgMusic.currentTime = SONG_START_OFFSET;
+      bgMusic.play().catch(() => {});
+    }
+  });
 
   function startWeddingMusic() {
-    if (isPlaying) return;
+    userPaused = false;
+    if (isPlaying && !bgMusic.paused) return;
     seekToLyrics();
     bgMusic.play().then(() => {
-      if (bgMusic.currentTime < SONG_START_OFFSET - 1 && bgMusic.duration > SONG_START_OFFSET) {
-        bgMusic.currentTime = SONG_START_OFFSET;
-      }
+      seekToLyrics();
       isPlaying = true;
       vinylDisc.classList.add('spinning');
     }).catch((err) => {
@@ -59,6 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function stopWeddingMusic() {
+    userPaused = true;
     isPlaying = false;
     vinylDisc.classList.remove('spinning');
     bgMusic.pause();
@@ -68,6 +84,13 @@ document.addEventListener('DOMContentLoaded', () => {
     e.stopPropagation();
     if (isPlaying) stopWeddingMusic();
     else startWeddingMusic();
+  });
+
+  // Keep playing seamlessly if user switches back to the card before closing
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && isPlaying && !userPaused && bgMusic.paused) {
+      bgMusic.play().catch(() => {});
+    }
   });
 
   /* ================= 2. FLOATING ROSE PETALS & GOLD SPARKLES ================= */
